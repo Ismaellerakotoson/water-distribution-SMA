@@ -127,6 +127,8 @@ class ObserverProcedure:
 
     code_action: str = ""
 
+    reporter: bool = False  # True -> genere "to-report" au lieu de "to"
+
 
 # ==========================================================
 # Modèle complet

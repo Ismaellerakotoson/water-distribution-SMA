@@ -15,6 +15,9 @@ globals [
   menages-servis-total
   menages-non-servis-total
   menages-sans-solution-total
+  somme-temps-attente
+  nb-satisfaits-total
+  nombre-changements-borne-total
 ]
 
 breed [reservoirs reservoir]
@@ -24,7 +27,7 @@ breed [menages menage]
 reservoirs-own [ niveau-actuel capacite-max seuil-critique id-point ]
 robinets-own [ etat debit reservoir-associe id-point ]
 gestionnaires-own [ reservoir-surveille id-point ]
-menages-own [ niveau-patience capacite-bidon point-eau-attache ticket-arrivee statut arrivee-programmee besoin-total besoin-restant compte-a-rebours ]
+menages-own [ niveau-patience capacite-bidon point-eau-attache ticket-arrivee statut arrivee-programmee besoin-total besoin-restant compte-a-rebours nombre-visites ]
 
 ;; --- INITIALISATION ---
 to setup
@@ -36,6 +39,9 @@ to setup
   set menages-servis-total 0
   set menages-non-servis-total 0
   set menages-sans-solution-total 0
+  set somme-temps-attente 0
+  set nb-satisfaits-total 0
+  set nombre-changements-borne-total 0
 
   ;; -- reservoirs (3 instance(s) du modele) --
   create-reservoirs 1 [
@@ -117,13 +123,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 0
+    set arrivee-programmee 606
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -131,13 +141,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 15
+    set arrivee-programmee 662
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -145,13 +159,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 30
+    set arrivee-programmee 26
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -159,13 +177,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 45
+    set arrivee-programmee 739
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -173,13 +195,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 60
+    set arrivee-programmee 108
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -187,13 +213,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 75
+    set arrivee-programmee 23
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -201,13 +231,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 90
+    set arrivee-programmee 129
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -215,13 +249,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 105
+    set arrivee-programmee 743
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -229,13 +267,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 120
+    set arrivee-programmee 166
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -243,13 +285,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 135
+    set arrivee-programmee 707
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -261,9 +307,13 @@ to setup
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -271,13 +321,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 165
+    set arrivee-programmee 1
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -285,13 +339,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 180
+    set arrivee-programmee 261
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -299,13 +357,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 195
+    set arrivee-programmee 687
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -313,13 +375,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 210
+    set arrivee-programmee 55
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -327,13 +393,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 225
+    set arrivee-programmee 352
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -341,13 +411,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 240
+    set arrivee-programmee 97
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -355,13 +429,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 255
+    set arrivee-programmee 88
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -369,13 +447,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 270
+    set arrivee-programmee 611
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -383,13 +465,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 285
+    set arrivee-programmee 737
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -397,13 +483,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 300
+    set arrivee-programmee 96
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -411,13 +501,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 315
+    set arrivee-programmee 75
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -425,13 +519,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 330
+    set arrivee-programmee 496
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -439,13 +537,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 345
+    set arrivee-programmee 365
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -453,13 +555,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 360
+    set arrivee-programmee 780
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -467,13 +573,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 375
+    set arrivee-programmee 169
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -481,13 +591,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 390
+    set arrivee-programmee 74
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -495,13 +609,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 405
+    set arrivee-programmee 299
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -509,13 +627,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 420
+    set arrivee-programmee 374
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -523,13 +645,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 435
+    set arrivee-programmee 162
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -537,13 +663,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 450
+    set arrivee-programmee 263
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -551,13 +681,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 465
+    set arrivee-programmee 53
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -565,13 +699,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 480
+    set arrivee-programmee 779
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -579,13 +717,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 495
+    set arrivee-programmee 511
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -593,13 +735,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 510
+    set arrivee-programmee 162
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -607,13 +753,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 525
+    set arrivee-programmee 62
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -621,13 +771,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 540
+    set arrivee-programmee 97
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -635,97 +789,557 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 555
+    set arrivee-programmee 163
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
     set capacite-bidon 20.0
     set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 656
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 1.0
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 614
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.3
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 8
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.4
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 385
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.5
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 54
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.6000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 470
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.7
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 341
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.8
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 127
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.9000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 164
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 1.0
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 667
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.3
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 143
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.4
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 749
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.5
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 749
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.6000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 56
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.7
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 250
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.8
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 623
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.9000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 236
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 1.0
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 40
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.3
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 396
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.4
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 698
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.5
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 119
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.6000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 741
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.7
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 185
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.8
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 629
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.9000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 737
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 1.0
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 573
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.3
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 628
+    set besoin-total 30
+    set besoin-restant 30
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.4
+    set capacite-bidon 20.0
+    set point-eau-attache "C"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 40
+    set besoin-total 40
+    set besoin-restant 40
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.5
+    set capacite-bidon 20.0
+    set point-eau-attache "A"
+    set ticket-arrivee 0
+    set statut "pas arrive"
+    set arrivee-programmee 667
+    set besoin-total 20
+    set besoin-restant 20
+    set compte-a-rebours 0
+    set nombre-visites 0
+    set shape "person"
+    set color yellow
+    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
+  ]
+  create-menages 1 [
+    set niveau-patience 0.6000000000000001
+    set capacite-bidon 20.0
+    set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
     set arrivee-programmee 570
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 1.0
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 585
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.3
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 600
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.4
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 615
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.5
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 630
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.6000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 645
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -733,13 +1347,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 660
+    set arrivee-programmee 27
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -747,13 +1365,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 675
+    set arrivee-programmee 332
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -761,13 +1383,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 690
+    set arrivee-programmee 439
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -775,13 +1401,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 705
+    set arrivee-programmee 639
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -789,13 +1419,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 720
+    set arrivee-programmee 41
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -807,9 +1441,13 @@ to setup
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -817,13 +1455,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 750
+    set arrivee-programmee 486
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -831,13 +1473,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 765
+    set arrivee-programmee 4
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -845,13 +1491,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 780
+    set arrivee-programmee 92
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -859,13 +1509,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 795
+    set arrivee-programmee 593
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -873,13 +1527,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 810
+    set arrivee-programmee 14
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -887,13 +1545,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 825
+    set arrivee-programmee 145
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -901,13 +1563,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 840
+    set arrivee-programmee 223
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -915,13 +1581,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 855
+    set arrivee-programmee 617
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -929,13 +1599,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 870
+    set arrivee-programmee 452
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -943,13 +1617,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 885
+    set arrivee-programmee 245
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -957,13 +1635,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 900
+    set arrivee-programmee 740
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -971,13 +1653,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 915
+    set arrivee-programmee 135
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -985,13 +1671,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 930
+    set arrivee-programmee 396
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -999,13 +1689,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 945
+    set arrivee-programmee 456
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -1013,13 +1707,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 960
+    set arrivee-programmee 533
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -1027,13 +1725,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 975
+    set arrivee-programmee 79
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -1041,13 +1743,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 990
+    set arrivee-programmee 171
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -1055,13 +1761,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1005
+    set arrivee-programmee 712
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.7
@@ -1069,13 +1779,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1020
+    set arrivee-programmee 411
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.8
@@ -1083,13 +1797,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1035
+    set arrivee-programmee 57
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.9000000000000001
@@ -1097,13 +1815,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1050
+    set arrivee-programmee 5
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 1.0
@@ -1111,13 +1833,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1065
+    set arrivee-programmee 658
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.3
@@ -1125,13 +1851,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1080
+    set arrivee-programmee 601
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.4
@@ -1139,13 +1869,17 @@ to setup
     set point-eau-attache "B"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1095
+    set arrivee-programmee 161
     set besoin-total 30
     set besoin-restant 30
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.5
@@ -1153,13 +1887,17 @@ to setup
     set point-eau-attache "C"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1110
+    set arrivee-programmee 17
     set besoin-total 40
     set besoin-restant 40
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
   create-menages 1 [
     set niveau-patience 0.6000000000000001
@@ -1167,349 +1905,17 @@ to setup
     set point-eau-attache "A"
     set ticket-arrivee 0
     set statut "pas arrive"
-    set arrivee-programmee 1125
+    set arrivee-programmee 349
     set besoin-total 20
     set besoin-restant 20
     set compte-a-rebours 0
+    set nombre-visites 0
     set shape "person"
     set color yellow
     set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.7
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1140
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.8
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1155
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.9000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1170
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 1.0
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1185
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.3
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1200
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.4
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1215
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.5
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1230
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.6000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1245
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.7
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1260
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.8
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1275
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.9000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1290
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 1.0
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1305
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.3
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1320
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.4
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1335
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.5
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1350
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.6000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1365
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.7
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1380
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.8
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1395
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.9000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1410
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 1.0
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1425
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.3
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1440
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.4
-    set capacite-bidon 20.0
-    set point-eau-attache "B"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1455
-    set besoin-total 30
-    set besoin-restant 30
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.5
-    set capacite-bidon 20.0
-    set point-eau-attache "C"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1470
-    set besoin-total 40
-    set besoin-restant 40
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
-  ]
-  create-menages 1 [
-    set niveau-patience 0.6000000000000001
-    set capacite-bidon 20.0
-    set point-eau-attache "A"
-    set ticket-arrivee 0
-    set statut "pas arrive"
-    set arrivee-programmee 1485
-    set besoin-total 20
-    set besoin-restant 20
-    set compte-a-rebours 0
-    set shape "person"
-    set color yellow
-    set hidden? true
+    let mon-point-natal point-eau-attache
+    let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
+    if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
 
   reset-ticks
@@ -1521,6 +1927,7 @@ to go
   foreach [id-point] of reservoirs [ pt -> gerer-file-fifo pt ]
   gerer-pannes-robinet
   jirama-remplir-reservoirs
+  afficher-statistiques
   ask reservoirs [
     set color scale-color blue niveau-actuel 0 capacite-max
     set size (1 + 2 * (niveau-actuel / capacite-max))
@@ -1594,6 +2001,7 @@ to demander-eau
         set arrivee-programmee ticks + 300 + random 300
       ] [
         set point-eau-attache meilleur
+        set nombre-changements-borne-total nombre-changements-borne-total + 1
       ]
     ] [
       face cible
@@ -1622,6 +2030,7 @@ to demander-eau
         set point-eau-attache meilleur
         set statut "en approche"
         set color orange
+        set nombre-changements-borne-total nombre-changements-borne-total + 1
       ]
     ] [
       ;; le point a encore de l'eau, juste une file longue : abandon classique
@@ -1640,6 +2049,7 @@ to demander-eau
           set color orange  ;; retour visuel : ce menage a du se rediriger
           set niveau-patience 0.5
           set menages-non-servis-total menages-non-servis-total + 1
+          set nombre-changements-borne-total nombre-changements-borne-total + 1
         ]
       ]
     ]
@@ -1688,20 +2098,32 @@ to gerer-file-fifo [point]
       let servi 0
       ask r [ set servi do-prelever quantite-demandee ]
       set menages-servis-total menages-servis-total + 1
+      set somme-temps-attente somme-temps-attente + (ticks - [ticket-arrivee] of premier)
       set registre lput (list ([who] of premier) point servi ticks "servi") registre
 
       ask premier [
         set besoin-restant besoin-restant - servi
-        ifelse besoin-restant <= 0 [
-          ;; besoin comble : vert, revient longtemps apres (jour suivant)
-          set besoin-restant 0
-          set color green
-          set arrivee-programmee ticks + 300 + random 300
-        ] [
-          ;; plafonne a 40L/visite alors qu'il lui en faut encore : rouge,
-          ;; revient vite dans la journee pour le reste (cf MC 4.4 "tentative
-          ;; de second passage" / 4.2 "rationnement conteste")
+        set nombre-visites nombre-visites + 1
+        ifelse nombre-visites >= 2 [
+          ;; deja venu au moins une fois avant : rouge, qu'il soit satisfait
+          ;; cette fois-ci ou non (BUG CORRIGE : avant, le rouge dependait du
+          ;; plafond de 40L atteint en un seul passage -- or le bidon (20L)
+          ;; est plus restrictif que le plafond et le declenchait des le tout
+          ;; premier passage, jamais un vrai "2eme passage")
           set color red
+        ] [
+          set color green
+        ]
+        ifelse besoin-restant <= 0 [
+          ;; besoin comble : revient longtemps apres (jour suivant), avec un
+          ;; nouveau besoin plein -- sinon un menage satisfait une fois ne
+          ;; redemanderait plus jamais d'eau de toute la simulation
+          set besoin-restant besoin-total
+          set arrivee-programmee ticks + 300 + random 300
+          set nb-satisfaits-total nb-satisfaits-total + 1
+        ] [
+          ;; pas encore comble : revient vite dans la journee pour le reste
+          ;; (cf MC 4.4 "tentative de second passage")
           set arrivee-programmee ticks + 30 + random 30
         ]
         set statut "reparti"
@@ -1742,6 +2164,33 @@ to jirama-remplir-reservoirs
       ]
     ]
   ]
+end
+
+to-report temps-attente-moyen
+  ifelse menages-servis-total > 0 [
+    report somme-temps-attente / menages-servis-total
+  ] [
+    report 0
+  ]
+end
+
+to-report taux-satisfaction
+  ;; part des services qui ont comble le besoin du menage du premier coup
+  ifelse menages-servis-total > 0 [
+    report (nb-satisfaits-total / menages-servis-total) * 100
+  ] [
+    report 0
+  ]
+end
+
+to afficher-statistiques
+  print (word "Ticks ecoules : " ticks)
+  print (word "Menages servis (evenements) : " menages-servis-total)
+  print (word "Jamais servis (aucun point disponible) : " menages-sans-solution-total)
+  print (word "Redirections par impatience : " menages-non-servis-total)
+  print (word "Changements de borne (total) : " nombre-changements-borne-total)
+  print (word "Temps d'attente moyen (ticks) : " temps-attente-moyen)
+  print (word "Taux de satisfaction (%) : " taux-satisfaction)
 end
 ]]></code>
   <widgets>

@@ -115,10 +115,21 @@ POST_CREATION = {
     # demander-eau) qui le fait apparaitre au loin puis marcher vers son point
     # d'eau -- l'ancien positionnement immediat ici masquait justement le
     # probleme signale (aucune approche visible).
+    # BUG CORRIGE : les menages restaient a la position par defaut (0,0) de
+    # NetLogo jusqu'a leur premiere approche. Comme "meilleur-point-avec-eau"
+    # choisit par distance reelle, TOUS les menages evaluaient cette distance
+    # depuis (0,0) -- exactement le meme point pour tout le monde -- et donc
+    # convergeaient tous vers le MEME reservoir le plus proche de l'origine,
+    # peu importe leur propre affectation d'origine. Positionner chacun pres
+    # de son point d'eau assigne des la creation (meme masque) donne a chacun
+    # une position de depart realiste, cout de cette premiere decision.
     "menages": [
         'set shape "person"',
         "set color yellow",
         "set hidden? true",  # reste masque tant que statut = "pas arrive"
+        "let mon-point-natal point-eau-attache",
+        "let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]",
+        "if reservoir-natal != nobody [ move-to reservoir-natal ]",
     ],
 }
 
@@ -165,6 +176,9 @@ def generer_bloc_go(species_list, observer_procedures):
         if spec.main_reflex:
             lignes.append(f"  ask {spec.name} [ {spec.main_reflex} ]")
     for obs in observer_procedures:
+        if obs.reporter:
+            continue  # les to-report ne se lancent pas seuls dans go ; on les
+            # appelle a la demande (print stat-xyz) depuis le command center
         if obs.params:
             # convention : un observer parametre par un identifiant de point
             # d'eau est appele une fois par reservoir existant (id-point)
@@ -200,8 +214,9 @@ def generer_bloc_procedures(species_list, observer_procedures):
             params = f" [{' '.join(r.params)}]" if r.params else ""
             blocs.append(f"{entete} {r.name}{params}{r.code_action}\nend")
     for obs in observer_procedures:
+        entete = "to-report" if obs.reporter else "to"
         params = f" [{' '.join(obs.params)}]" if obs.params else ""
-        blocs.append(f"to {obs.name}{params}{obs.code_action}\nend")
+        blocs.append(f"{entete} {obs.name}{params}{obs.code_action}\nend")
     return "\n\n".join(blocs)
 
 
@@ -284,7 +299,13 @@ def verifier_pas_de_virgules_dans_listes(code):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    fokontany = construire_fokontany_exemple()
+    import sys
+
+    # Parametre du nombre de menages : `python generate_netlogo_code.py 300`
+    # genere une simulation avec 300 foyers (plus d'affluence -> files
+    # d'attente plus longues). Sans argument, comportement inchange (100).
+    nb_menages = int(sys.argv[1]) if len(sys.argv) > 1 else 100
+    fokontany = construire_fokontany_exemple(nb_menages=nb_menages)
 
     try:
         species_sma, globals_sma, observers_sma = transform_fokontany_to_netlogo(fokontany)

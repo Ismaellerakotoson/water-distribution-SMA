@@ -1,0 +1,38 @@
+{
+  "S1 - Journee normale equilibree": {
+    "temps_attente_moyen": 1.065217391304348,
+    "taux_satisfaction_pct": 60.99033816425121,
+    "nb_services": 828,
+    "nb_changements_borne": 150,
+    "nb_jamais_servis_evenements": 695,
+    "menages_jamais_servis_du_tout": 0,
+    "nb_menages": 100
+  },
+  "S2 - Penurie severe asymetrique (C=200L)": {
+    "temps_attente_moyen": 3.215323645970938,
+    "taux_satisfaction_pct": 61.16248348745046,
+    "nb_services": 757,
+    "nb_changements_borne": 93,
+    "nb_jamais_servis_evenements": 753,
+    "menages_jamais_servis_du_tout": 0,
+    "nb_menages": 100
+  },
+  "S3 - Forte affluence (200 menages)": {
+    "temps_attente_moyen": 7.584810126582278,
+    "taux_satisfaction_pct": 60.50632911392405,
+    "nb_services": 790,
+    "nb_changements_borne": 90,
+    "nb_jamais_servis_evenements": 1987,
+    "menages_jamais_servis_du_tout": 2,
+    "nb_menages": 200
+  },
+  "S4 - Pannes robinet frequentes": {
+    "temps_attente_moyen": 0.14305949008498584,
+    "taux_satisfaction_pct": 60.76487252124646,
+    "nb_services": 706,
+    "nb_changements_borne": 125,
+    "nb_jamais_servis_evenements": 790,
+    "menages_jamais_servis_du_tout": 0,
+    "nb_menages": 100
+  }
+}

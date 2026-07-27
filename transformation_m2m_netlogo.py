@@ -34,9 +34,27 @@ transformation_m2m_netlogo.py -- transformation M2M reelle : instance Fokontany
   version, qui contournait inv_plafond_40L).
 """
 
+import random
+
 from metamodele_eau import Fokontany, Reservoir, RobinetBorneFontaine, GestionnaireBorneFontaine, Menage
 from metamodele_agent import Species, Global, Var, Reflex, ObserverProcedure
 from contraintes_eau import valider_fokontany, ViolationContrainte
+
+random.seed(42)  # reproductibilite : deux generations donnent le meme scenario
+
+
+def _horaire_arrivee(i, total):
+    """Genere un tick d'arrivee qui respecte les pics du MC (section 1.2
+    Dynamiques : "pics le matin et le soir, creux en journee") plutot qu'un
+    etalement uniforme -- necessaire pour observer de vraies files aux heures
+    de pointe. Journee simulee = 1440 ticks (1 tick = 1 minute)."""
+    r = random.random()
+    if r < 0.40:
+        return random.randint(0, 180)        # pic du matin (0h-3h de la journee simulee)
+    elif r < 0.75:
+        return random.randint(600, 780)       # pic du soir
+    else:
+        return random.randint(180, 600)       # creux de journee, plus clairseme
 
 
 def _lettre_point_eau(index):
@@ -61,6 +79,9 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         Global("menages-servis-total", "0"),
         Global("menages-non-servis-total", "0"),
         Global("menages-sans-solution-total", "0"),  # aucun reservoir disponible nulle part
+        Global("somme-temps-attente", "0"),          # pour calculer le temps d'attente moyen
+        Global("nb-satisfaits-total", "0"),          # nombre de fois ou besoin-restant a atteint 0
+        Global("nombre-changements-borne-total", "0"),  # nombre total de redirections
     ]
 
     # --- Reservoir (1..3) -> breed reservoirs --------------------------------
@@ -109,6 +130,13 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         Var("niveau-patience"), Var("capacite-bidon"), Var("point-eau-attache"),
         Var("ticket-arrivee"), Var("statut", '"pas arrive"'), Var("arrivee-programmee"),
         Var("besoin-total"), Var("besoin-restant"), Var("compte-a-rebours"),
+        Var("nombre-visites", 0),  # BUG CORRIGE : c'etait la chaine Python "0" (pas
+        # l'entier 0). _fmt_valeur() la reconnaissait comme une chaine non
+        # pre-formatee et la citait -> le code genere ecrivait
+        # `set nombre-visites "0"` (une STRING NetLogo). Le premier menage
+        # servi declenchait alors "ifelse nombre-visites >= 2 [...]" dans
+        # gerer-file-fifo, qui plantait avec "expected input to be a number
+        # but got the string "0" instead" (comparaison chaine/nombre).
     ]
     # BUG CORRIGE : cette boucle etait absente -> breed_menage.instances restait
     # toujours vide (0 menage genere), meme si le modele source en contenait.
@@ -133,7 +161,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
             # arrivees etalees dans le temps (MC scene 1 : "un premier menage
             # arrive... dans l'heure qui suit, plusieurs autres arrivent") --
             # au lieu de tout le monde present des le tick 0.
-            "arrivee-programmee": i * 15,
+            "arrivee-programmee": _horaire_arrivee(i, len(fokontany_instance.menages)),
             "besoin-total": besoin_total,
             "besoin-restant": besoin_total,
             "compte-a-rebours": 0,
@@ -196,6 +224,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         set arrivee-programmee ticks + 300 + random 300
       ] [
         set point-eau-attache meilleur
+        set nombre-changements-borne-total nombre-changements-borne-total + 1
       ]
     ] [
       face cible
@@ -224,6 +253,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         set point-eau-attache meilleur
         set statut "en approche"
         set color orange
+        set nombre-changements-borne-total nombre-changements-borne-total + 1
       ]
     ] [
       ;; le point a encore de l'eau, juste une file longue : abandon classique
@@ -242,6 +272,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
           set color orange  ;; retour visuel : ce menage a du se rediriger
           set niveau-patience 0.5
           set menages-non-servis-total menages-non-servis-total + 1
+          set nombre-changements-borne-total nombre-changements-borne-total + 1
         ]
       ]
     ]
@@ -299,20 +330,32 @@ def transform_fokontany_to_netlogo(fokontany_instance):
       let servi 0
       ask r [ set servi do-prelever quantite-demandee ]
       set menages-servis-total menages-servis-total + 1
+      set somme-temps-attente somme-temps-attente + (ticks - [ticket-arrivee] of premier)
       set registre lput (list ([who] of premier) point servi ticks "servi") registre
 
       ask premier [
         set besoin-restant besoin-restant - servi
-        ifelse besoin-restant <= 0 [
-          ;; besoin comble : vert, revient longtemps apres (jour suivant)
-          set besoin-restant 0
-          set color green
-          set arrivee-programmee ticks + 300 + random 300
-        ] [
-          ;; plafonne a 40L/visite alors qu'il lui en faut encore : rouge,
-          ;; revient vite dans la journee pour le reste (cf MC 4.4 "tentative
-          ;; de second passage" / 4.2 "rationnement conteste")
+        set nombre-visites nombre-visites + 1
+        ifelse nombre-visites >= 2 [
+          ;; deja venu au moins une fois avant : rouge, qu'il soit satisfait
+          ;; cette fois-ci ou non (BUG CORRIGE : avant, le rouge dependait du
+          ;; plafond de 40L atteint en un seul passage -- or le bidon (20L)
+          ;; est plus restrictif que le plafond et le declenchait des le tout
+          ;; premier passage, jamais un vrai "2eme passage")
           set color red
+        ] [
+          set color green
+        ]
+        ifelse besoin-restant <= 0 [
+          ;; besoin comble : revient longtemps apres (jour suivant), avec un
+          ;; nouveau besoin plein -- sinon un menage satisfait une fois ne
+          ;; redemanderait plus jamais d'eau de toute la simulation
+          set besoin-restant besoin-total
+          set arrivee-programmee ticks + 300 + random 300
+          set nb-satisfaits-total nb-satisfaits-total + 1
+        ] [
+          ;; pas encore comble : revient vite dans la journee pour le reste
+          ;; (cf MC 4.4 "tentative de second passage")
           set arrivee-programmee ticks + 30 + random 30
         ]
         set statut "reparti"
@@ -356,6 +399,36 @@ def transform_fokontany_to_netlogo(fokontany_instance):
     ]
   ]"""
         ),
+        ObserverProcedure(
+            name="temps-attente-moyen", reporter=True,
+            code_action="""
+  ifelse menages-servis-total > 0 [
+    report somme-temps-attente / menages-servis-total
+  ] [
+    report 0
+  ]"""
+        ),
+        ObserverProcedure(
+            name="taux-satisfaction", reporter=True,
+            code_action="""
+  ;; part des services qui ont comble le besoin du menage du premier coup
+  ifelse menages-servis-total > 0 [
+    report (nb-satisfaits-total / menages-servis-total) * 100
+  ] [
+    report 0
+  ]"""
+        ),
+        ObserverProcedure(
+            name="afficher-statistiques", params=[],
+            code_action="""
+  print (word "Ticks ecoules : " ticks)
+  print (word "Menages servis (evenements) : " menages-servis-total)
+  print (word "Jamais servis (aucun point disponible) : " menages-sans-solution-total)
+  print (word "Redirections par impatience : " menages-non-servis-total)
+  print (word "Changements de borne (total) : " nombre-changements-borne-total)
+  print (word "Temps d'attente moyen (ticks) : " temps-attente-moyen)
+  print (word "Taux de satisfaction (%) : " taux-satisfaction)"""
+        ),
     ]
 
     return species_list, globals_list, observer_procedures
@@ -367,7 +440,13 @@ def transform_fokontany_to_netlogo(fokontany_instance):
 # point dans son propre __main__ ; on en construit un complet ici sans
 # modifier ce fichier.
 # ---------------------------------------------------------------------------
-def construire_fokontany_exemple():
+def construire_fokontany_exemple(nb_menages=100):
+    """nb_menages est desormais un PARAMETRE (au lieu d'une constante figee a
+    100) : plus de menages -> plus d'arrivees par heure de pointe (cf
+    _horaire_arrivee) -> files d'attente plus longues et plus visibles a
+    gerer-file-fifo, sans toucher au code. Appeler par ex.
+    construire_fokontany_exemple(nb_menages=300) pour simuler une forte
+    affluence."""
     fk = Fokontany(id=1, nomFokontany="Ambalavao", regleDistribution="FIFO")
     niveaux = [1500.0, 1500.0, 750.0]  # borne C en penurie, cf scenario 3.2 du MC
     for i in range(3):
@@ -381,7 +460,7 @@ def construire_fokontany_exemple():
 
     # BUG CORRIGE : aucun menage n'etait cree, la simulation resultante etait
     # donc vide de tout agent principal.
-    NB_MENAGES = 100
+    NB_MENAGES = nb_menages
     for i in range(NB_MENAGES):
         m = Menage(id=i + 1, nom=f"Foyer {i + 1}",
                     niveauPatience=0.3 + (i % 8) * 0.1)  # varie entre 0.3 et 1.0
