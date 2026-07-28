@@ -32,6 +32,30 @@ transformation_m2m_netlogo.py -- transformation M2M reelle : instance Fokontany
   plafond 40L est repris comme constante globale, jamais comme une valeur en
   dur dans les reflexes (fini le "do-prelever 20" arbitraire de l'ancienne
   version, qui contournait inv_plafond_40L).
+
+Ajouts (boucle complete du MC : ouverture -> arrivees -> surveillance stock ->
+rationnement -> impatience/redirection -> panne -> remplissage -> fin de
+journee -> indicateurs) :
+- GestionnaireBorneFontaine ne faisait litteralement rien : la breed existait
+  et etait instanciee, mais aucun reflex ne lui etait associe. Le maillon
+  "Gestionnaire observe le stock -> rationnement automatique" du MC etait donc
+  absent du code genere. Ajout du reflex "surveiller-stock" (main_reflex du
+  gestionnaire) qui bascule reservoirs.rationnement a true des que le niveau
+  descend sous le seuil-critique, et gerer-file-fifo distribue alors un
+  plafond reduit (moitie du plafond-40L) plutot que le plafond normal.
+- L'impatience d'un menage ne menait qu'a une seule issue (redirection vers
+  une autre borne si possible). Le MC distingue pourtant explicitement
+  "change de borne" d'un abandon pur : ajout d'un tirage (30% par defaut) qui
+  fait sortir le menage de la simulation pour la journee (nombre-abandons-total)
+  au lieu de systematiquement rediriger.
+- Rien ne faisait jamais s'arreter la simulation : le forever button de
+  NetLogo tournait indefiniment, sans notion de "fin de journee" ni de bilan
+  final. Ajout de journee-terminee? (vrai a duree-journee-ticks ecoules OU
+  quand tous les menages prevus ont ete servis au moins une fois),
+  finaliser-journee (declenchee une seule fois par go(), cf
+  generate_netlogo_code.py) et afficher-bilan-journee qui imprime le
+  pourcentage de menages servis, le temps d'attente moyen, le nombre de
+  redirections, le nombre d'abandons et le volume restant par reservoir.
 """
 
 import random
@@ -82,12 +106,37 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         Global("somme-temps-attente", "0"),          # pour calculer le temps d'attente moyen
         Global("nb-satisfaits-total", "0"),          # nombre de fois ou besoin-restant a atteint 0
         Global("nombre-changements-borne-total", "0"),  # nombre total de redirections
+        Global("nombre-abandons-total", "0"),         # menages qui quittent sans se rediriger
+        Global("nombre-rationnements-total", "0"),    # distributions faites sous plafond reduit
+        Global("nombre-pannes-total", "0"),            # nombre de pannes robinet (transitions)
+        Global("nombre-remplissages-total", "0"),      # nombre de remplissages JIRAMA reussis (normal+partiel)
+        Global("volume-total-distribue", "0"),         # somme des litres effectivement servis
+        Global("menages-servis-ce-tick", "0"),          # remis a 0 par go() ; alimente le plot "menages servis/tick"
+        Global("duree-journee-ticks", str(getattr(fokontany_instance, "dureeJourneeTicks", 1440))),
+        # 1 journee = 1440 ticks (1 tick = 1 minute) par defaut ; surchargeable via
+        # construire_fokontany_exemple(duree_journee_ticks=...) -> fk.dureeJourneeTicks,
+        # lui-meme expose en CLI par generate_netlogo_code.py (3e argument).
+        Global("nb-menages-prevus", "0"),              # fixe dans setup, cf POST_ALL_INSTANCES
+        Global("simulation-terminee", "false"),        # empeche de recalculer le bilan a chaque tick
+        Global("nb-menages-uniques-servis-total", "0"),  # nombre de MENAGES DISTINCTS
+        # ayant eu leur besoin comble au moins une fois aujourd'hui -- a distinguer de
+        # menages-servis-total, qui compte des EVENEMENTS de service (un menage qui revient
+        # pour un 2e passage y est compte 2 fois). C'est ce compteur-ci qui doit determiner
+        # une vraie couverture "100% servis", pas menages-servis-total.
+        Global("poids-file-equite", "15"),      # penalite (en L equivalents) par menage deja
+        # en train d'attendre a un point : plus sa file est longue, moins ce point est attractif.
+        Global("poids-distance-equite", "1.5"), # penalite par unite de distance -- la distance
+        # reste un critere, mais secondaire par rapport au stock disponible et a la charge.
     ]
 
     # --- Reservoir (1..3) -> breed reservoirs --------------------------------
     breed_reservoir = Species("reservoirs")
     breed_reservoir.variables = [
         Var("niveau-actuel"), Var("capacite-max"), Var("seuil-critique"), Var("id-point"),
+        Var("rationnement", False),  # bascule a true par surveiller-stock (gestionnaire) quand
+        # niveau-actuel <= seuil-critique ; lu par gerer-file-fifo pour reduire le plafond servi.
+        Var("nombre-services", 0),   # nombre de distributions reussies a ce point (taux d'utilisation)
+        Var("volume-distribue", 0),  # litres cumules servis a ce point (taux d'utilisation)
     ]
     for i, r in enumerate(fokontany_instance.reservoirs):
         breed_reservoir.instances.append({
@@ -107,10 +156,19 @@ def transform_fokontany_to_netlogo(fokontany_instance):
     # --- RobinetBorneFontaine -> breed robinets -------------------------------
     breed_robinet = Species("robinets")
     breed_robinet.variables = [Var("etat", '"ouvert"'), Var("debit"), Var("reservoir-associe"), Var("id-point")]
+    # BUG CORRIGE : l'etat reel des RobinetBorneFontaine du modele source
+    # n'etait jamais lu (la boucle iterait sur fokontany_instance.reservoirs
+    # et ecrivait "ouvert" en dur pour tous). Impossible jusqu'ici de faire
+    # demarrer un scenario avec un robinet deja en panne. On lit desormais
+    # fokontany_instance.etats_robinets si le modele source l'a renseigne
+    # (cf construire_fokontany_exemple, scenario "panne_robinet"), sinon on
+    # garde le comportement par defaut ("ouvert" partout).
+    etats_robinets_source = getattr(fokontany_instance, "etats_robinets", None)
     for i, rb in enumerate(fokontany_instance.reservoirs):
+        etat_initial = etats_robinets_source[i] if etats_robinets_source else "ouvert"
         breed_robinet.instances.append({
             "id-point": _lettre_point_eau(i),
-            "etat": '"ouvert"',
+            "etat": f'"{etat_initial}"',
             "debit": 1,
             "reservoir-associe": _lettre_point_eau(i),  # BUG CORRIGE : sans cette ligne,
             # gerer-file-fifo ne trouve jamais aucun robinet correspondant (condition
@@ -123,6 +181,30 @@ def transform_fokontany_to_netlogo(fokontany_instance):
     breed_gestionnaire.variables = [Var("reservoir-surveille"), Var("id-point")]
     for i, g in enumerate(fokontany_instance.gestionnaires):
         breed_gestionnaire.instances.append({"id-point": _lettre_point_eau(i)})
+    breed_gestionnaire.main_reflex = "surveiller-stock"
+    breed_gestionnaire.reflexes.append(Reflex(
+        name="surveiller-stock",
+        code_action="""
+  ;; MC : "Gestionnaire observe le stock -> Stock faible ? -> rationnement
+  ;; automatique". Chaque gestionnaire ne surveille que son propre point
+  ;; d'eau (meme id-point que son reservoir associe).
+  let mon-reservoir one-of reservoirs with [id-point = [id-point] of myself]
+  if mon-reservoir != nobody [
+    let etait-critique [rationnement] of mon-reservoir
+    let est-critique ([niveau-actuel] of mon-reservoir <= [seuil-critique] of mon-reservoir)
+    ask mon-reservoir [ set rationnement est-critique ]
+    ;; notification emise UNE FOIS, au moment ou le stock bascule sous le
+    ;; seuil critique (pas a chaque tick tant qu'il y reste) : c'est le
+    ;; gestionnaire qui donne l'alerte, pas le reservoir lui-meme.
+    if est-critique and not etait-critique [
+      print (word "[ALERTE gestionnaire] Stock faible au point " ([id-point] of mon-reservoir)
+        " -- niveau " (precision ([niveau-actuel] of mon-reservoir) 1) "L / seuil "
+        ([seuil-critique] of mon-reservoir) "L -- rationnement active (tick " ticks ")")
+      set registre lput (list ticks "alerte-stock-faible" ([id-point] of mon-reservoir)
+        ([niveau-actuel] of mon-reservoir)) registre
+    ]
+  ]"""
+    ))
 
     # --- Menage + Bidon -> breed menages ---------------------------------------
     breed_menage = Species("menages")
@@ -137,6 +219,12 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         # servi declenchait alors "ifelse nombre-visites >= 2 [...]" dans
         # gerer-file-fifo, qui plantait avec "expected input to be a number
         # but got the string "0" instead" (comparaison chaine/nombre).
+        Var("ticks-service-restants", 0),  # temps (en ticks) qu'il reste a patienter AU
+        # ROBINET, en tete de file, avant de repartir -- proportionnel au volume servi et
+        # au debit du robinet (cf gerer-file-fifo). C'est ce qui empeche un service instantane
+        # et fait apparaitre une vraie file quand plusieurs menages arrivent en meme temps.
+        Var("deja-compte-aujourdhui", False),  # evite qu'un menage soit compte deux fois
+        # dans nb-menages-uniques-servis-total s'il revient pour un second passage le meme jour.
     ]
     # BUG CORRIGE : cette boucle etait absente -> breed_menage.instances restait
     # toujours vide (0 menage genere), meme si le modele source en contenait.
@@ -169,14 +257,26 @@ def transform_fokontany_to_netlogo(fokontany_instance):
     breed_menage.reflexes.append(Reflex(
         name="meilleur-point-avec-eau", reporter=True,
         code_action="""
-  ;; le point d'eau non-vide (niveau > 0, robinet ouvert) le plus proche de
-  ;; l'appelant -- reporte "aucun" si aucun point n'est disponible nulle part
+  ;; Choix EQUITABLE, pas seulement "le plus proche" : parmi les points
+  ;; non-vides avec robinet ouvert, on privilegie celui qui a le plus de
+  ;; marge de stock au-dessus de son seuil critique et la file la plus
+  ;; courte -- la distance ne reste qu'un critere secondaire (poids-distance-
+  ;; equite). Objectif : que la demande se reequilibre spontanement entre les
+  ;; 3 bornes plutot que de laisser les menages s'entasser sur "leur" point
+  ;; d'origine pendant que les autres bornes restent sous-utilisees (cf bilan
+  ;; ou C se vidait completement pendant que A/B gardaient un large surplus).
   let candidats reservoirs with [
     (niveau-actuel > 0) and
     (any? robinets with [(reservoir-associe = [id-point] of myself) and (etat = "ouvert")])
   ]
   ifelse any? candidats [
-    report [id-point] of min-one-of candidats [distance myself]
+    report [id-point] of max-one-of candidats [
+      (niveau-actuel - seuil-critique)
+      - (poids-file-equite * (count menages with [
+           (point-eau-attache = [id-point] of myself) and (statut = "en attente")
+         ]))
+      - (poids-distance-equite * (distance myself))
+    ]
   ] [
     report "aucun"
   ]"""
@@ -216,6 +316,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
       ;; le point vise s'est vide pendant qu'on marchait vers lui -> on
       ;; cherche ailleurs immediatement, pas la peine de continuer a marcher
       ;; vers un point a sec
+      let ancien-point point-eau-attache
       let meilleur meilleur-point-avec-eau
       ifelse meilleur = "aucun" [
         set statut "pas arrive"
@@ -225,6 +326,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
       ] [
         set point-eau-attache meilleur
         set nombre-changements-borne-total nombre-changements-borne-total + 1
+        set registre lput (list ticks "changement-borne" who ancien-point meilleur) registre
       ]
     ] [
       face cible
@@ -243,6 +345,7 @@ def transform_fokontany_to_netlogo(fokontany_instance):
     ifelse (mon-reservoir != nobody) and ([niveau-actuel] of mon-reservoir <= 0) [
       ;; le reservoir attendu vient de se vider : depart immediat vers le
       ;; point non-vide le plus proche, pas la peine d'attendre en vain
+      let ancien-point point-eau-attache
       let meilleur meilleur-point-avec-eau
       ifelse meilleur = "aucun" [
         set statut "pas arrive"
@@ -254,27 +357,55 @@ def transform_fokontany_to_netlogo(fokontany_instance):
         set statut "en approche"
         set color orange
         set nombre-changements-borne-total nombre-changements-borne-total + 1
+        set registre lput (list ticks "changement-borne" who ancien-point meilleur) registre
       ]
     ] [
       ;; le point a encore de l'eau, juste une file longue : abandon classique
       ;; par impatience si l'attente devient trop longue
       set niveau-patience niveau-patience - 0.001
       if niveau-patience <= 0 [
-        let meilleur meilleur-point-avec-eau
-        ifelse meilleur = "aucun" [
+        ;; MC : "Menage trop impatient ? -> change de borne" -- mais un
+        ;; menage a bout de patience ne se redirige pas systematiquement :
+        ;; une partie (30%) abandonne purement et simplement pour la
+        ;; journee, plutot que d'essayer une autre borne.
+        ifelse random-float 1.0 < 0.3 [
           set statut "pas arrive"
           set hidden? true
-          set menages-sans-solution-total menages-sans-solution-total + 1
+          set color yellow
+          set nombre-abandons-total nombre-abandons-total + 1
+          set registre lput (list ticks "abandon" who point-eau-attache) registre
           set arrivee-programmee ticks + 300 + random 300
         ] [
-          set point-eau-attache meilleur
-          set statut "en approche"
-          set color orange  ;; retour visuel : ce menage a du se rediriger
-          set niveau-patience 0.5
-          set menages-non-servis-total menages-non-servis-total + 1
-          set nombre-changements-borne-total nombre-changements-borne-total + 1
+          let ancien-point point-eau-attache
+          let meilleur meilleur-point-avec-eau
+          ifelse meilleur = "aucun" [
+            set statut "pas arrive"
+            set hidden? true
+            set menages-sans-solution-total menages-sans-solution-total + 1
+            set arrivee-programmee ticks + 300 + random 300
+          ] [
+            set point-eau-attache meilleur
+            set statut "en approche"
+            set color orange  ;; retour visuel : ce menage a du se rediriger
+            set niveau-patience 0.5
+            set menages-non-servis-total menages-non-servis-total + 1
+            set nombre-changements-borne-total nombre-changements-borne-total + 1
+            set registre lput (list ticks "changement-borne" who ancien-point meilleur) registre
+          ]
         ]
       ]
+    ]
+  ]
+  if statut = "en service" [
+    ;; en train d'etre servi au robinet (remplissage progressif selon le
+    ;; debit du robinet, cf gerer-file-fifo) -- le menage reste immobile ici
+    ;; et "occupe" le robinet pendant ce temps, ce qui bloque les suivants
+    ;; dans la file et fait donc apparaitre une vraie duree d'attente.
+    set ticks-service-restants ticks-service-restants - 1
+    if ticks-service-restants <= 0 [
+      set statut "reparti"
+      set compte-a-rebours 5
+      set heading (heading + 180)  ;; repart en sens inverse du point d'eau
     ]
   ]
   if statut = "reparti" [
@@ -320,18 +451,39 @@ def transform_fokontany_to_netlogo(fokontany_instance):
   ]
 
   let rb one-of robinets with [reservoir-associe = point and etat = "ouvert"]
-  if (rb != nobody) and (([niveau-actuel] of r) > 0) [
+
+  ;; Un seul menage est servi A LA FOIS par robinet (statut "en service") :
+  ;; s'il y en a deja un, on ne sert personne de plus ce tick -- c'est ca qui
+  ;; cree une vraie file d'attente au lieu de vider toute la file en un tick.
+  let deja-en-service any? menages with [point-eau-attache = point and statut = "en service"]
+
+  if (rb != nobody) and (([niveau-actuel] of r) > 0) and (not deja-en-service) [
     if any? file [
       let premier min-one-of file [ticket-arrivee]
       let besoin-premier [besoin-restant] of premier
-      ;; borne par 3 facteurs : la capacite physique du bidon, la regle des
-      ;; 40L/visite, et ce qu'il lui reste reellement a obtenir
-      let quantite-demandee min (list ([capacite-bidon] of premier) plafond-40L besoin-premier)
+      ;; MC : "Stock faible ? -> rationnement automatique" -- si le
+      ;; gestionnaire a detecte un niveau sous le seuil critique
+      ;; (surveiller-stock), le plafond par passage est reduit de moitie
+      ;; pour faire durer le reservoir plus longtemps.
+      let plafond-effectif ifelse-value ([rationnement] of r) [ plafond-40L / 2 ] [ plafond-40L ]
+      if [rationnement] of r [
+        set nombre-rationnements-total nombre-rationnements-total + 1
+      ]
+      ;; borne par 3 facteurs : la capacite physique du bidon, le plafond
+      ;; (normal ou reduit par rationnement), et ce qu'il lui reste
+      ;; reellement a obtenir
+      let quantite-demandee min (list ([capacite-bidon] of premier) plafond-effectif besoin-premier)
       let servi 0
       ask r [ set servi do-prelever quantite-demandee ]
       set menages-servis-total menages-servis-total + 1
+      set menages-servis-ce-tick menages-servis-ce-tick + 1
+      set volume-total-distribue volume-total-distribue + servi
       set somme-temps-attente somme-temps-attente + (ticks - [ticket-arrivee] of premier)
-      set registre lput (list ([who] of premier) point servi ticks "servi") registre
+      set registre lput (list ticks "distribution" point servi ([who] of premier)) registre
+      ask r [
+        set nombre-services nombre-services + 1
+        set volume-distribue volume-distribue + servi
+      ]
 
       ask premier [
         set besoin-restant besoin-restant - servi
@@ -353,14 +505,26 @@ def transform_fokontany_to_netlogo(fokontany_instance):
           set besoin-restant besoin-total
           set arrivee-programmee ticks + 300 + random 300
           set nb-satisfaits-total nb-satisfaits-total + 1
+          ;; couverture REELLE (menages distincts, pas evenements) : cf
+          ;; nb-menages-uniques-servis-total plus haut
+          if not deja-compte-aujourdhui [
+            set nb-menages-uniques-servis-total nb-menages-uniques-servis-total + 1
+            set deja-compte-aujourdhui true
+          ]
         ] [
           ;; pas encore comble : revient vite dans la journee pour le reste
           ;; (cf MC 4.4 "tentative de second passage")
           set arrivee-programmee ticks + 30 + random 30
         ]
-        set statut "reparti"
-        set compte-a-rebours 5
-        set heading (heading + 180)  ;; repart en sens inverse du point d'eau
+        ;; BUG CORRIGE (temps d'attente) : le menage repartait AUSSITOT servi
+        ;; (statut "reparti" en un seul tick), donc le robinet etait libere
+        ;; immediatement et le suivant en file servi le meme tick -- avec
+        ;; ~100 menages et 1440 ticks, quasi personne n'attendait jamais.
+        ;; Desormais il "occupe" le robinet pendant un temps proportionnel au
+        ;; volume servi et au debit reel du robinet (1 tick par litre/debit),
+        ;; ce qui fait s'accumuler une vraie file aux heures de pointe.
+        set statut "en service"
+        set ticks-service-restants (max (list 1 (ceiling (servi / [debit] of rb))))
       ]
     ]
   ]"""
@@ -370,10 +534,17 @@ def transform_fokontany_to_netlogo(fokontany_instance):
             code_action="""
   ask robinets [
     if etat = "ouvert" [
-      if random 10000 < 2 [ set etat "panne" ]
+      if random 10000 < 2 [
+        set etat "panne"
+        set nombre-pannes-total nombre-pannes-total + 1
+        set registre lput (list ticks "panne" id-point) registre
+      ]
     ]
     if etat = "panne" [
-      if random 100 < 5 [ set etat "ouvert" ]
+      if random 100 < 5 [
+        set etat "ouvert"
+        set registre lput (list ticks "reparation" id-point) registre
+      ]
     ]
   ]"""
         ),
@@ -386,14 +557,19 @@ def transform_fokontany_to_netlogo(fokontany_instance):
       ifelse alea < 70 [
         ;; livraison normale
         set niveau-actuel capacite-max
+        set nombre-remplissages-total nombre-remplissages-total + 1
+        set registre lput (list ticks "remplissage" id-point "normal") registre
       ] [
         ifelse alea < 90 [
           ;; retard de livraison : remplissage partiel seulement (cf scenario 3.2 du MC)
           set niveau-actuel min (list capacite-max (niveau-actuel + capacite-max * 0.5))
+          set nombre-remplissages-total nombre-remplissages-total + 1
+          set registre lput (list ticks "remplissage" id-point "partiel") registre
         ] [
           ;; panne totale de livraison : aucun remplissage ce jour -- le
           ;; retour a la normale se joue tout seul au tirage du jour suivant
           set niveau-actuel niveau-actuel
+          set registre lput (list ticks "remplissage" id-point "aucun") registre
         ]
       ]
     ]
@@ -419,6 +595,41 @@ def transform_fokontany_to_netlogo(fokontany_instance):
   ]"""
         ),
         ObserverProcedure(
+            name="taux-utilisation-borne", params=["point"], reporter=True,
+            code_action="""
+  ;; part du volume total distribue qui est passee par ce point d'eau --
+  ;; sert a reperer un point sur- ou sous-utilise par rapport aux autres
+  let r one-of reservoirs with [id-point = point]
+  if r = nobody [ report 0 ]
+  ifelse volume-total-distribue > 0 [
+    report ([volume-distribue] of r / volume-total-distribue) * 100
+  ] [
+    report 0
+  ]"""
+        ),
+        ObserverProcedure(
+            name="equite-ecart-utilisation", reporter=True,
+            code_action="""
+  ;; indicateur d'equite simple : ecart entre le point le plus sollicite et
+  ;; le moins sollicite (en % du volume total distribue). Plus il est proche
+  ;; de 0, plus la charge est repartie equitablement entre les 3 bornes ;
+  ;; un ecart eleve signale qu'une borne est sur-utilisee pendant que
+  ;; d'autres restent sous-utilisees.
+  ifelse volume-total-distribue > 0 [
+    let taux [taux-utilisation-borne id-point] of reservoirs
+    report (max taux) - (min taux)
+  ] [
+    report 0
+  ]"""
+        ),
+                ObserverProcedure(
+            name="longueur-file", params=["point"], reporter=True,
+            code_action="""
+  ;; nombre de menages actuellement "en attente" a ce point -- alimente le
+  ;; plot "longueur des files d'attente"
+  report count menages with [point-eau-attache = point and statut = "en attente"]"""
+        ),
+        ObserverProcedure(
             name="afficher-statistiques", params=[],
             code_action="""
   print (word "Ticks ecoules : " ticks)
@@ -426,8 +637,77 @@ def transform_fokontany_to_netlogo(fokontany_instance):
   print (word "Jamais servis (aucun point disponible) : " menages-sans-solution-total)
   print (word "Redirections par impatience : " menages-non-servis-total)
   print (word "Changements de borne (total) : " nombre-changements-borne-total)
+  print (word "Abandons : " nombre-abandons-total)
+  print (word "Distributions sous rationnement : " nombre-rationnements-total)
+  print (word "Pannes robinet : " nombre-pannes-total)
+  print (word "Remplissages JIRAMA : " nombre-remplissages-total)
+  print (word "Volume total distribue (L) : " volume-total-distribue)
   print (word "Temps d'attente moyen (ticks) : " temps-attente-moyen)
   print (word "Taux de satisfaction (%) : " taux-satisfaction)"""
+        ),
+        ObserverProcedure(
+            name="journee-terminee?", reporter=True,
+            code_action="""
+  ;; fin de journee des que la duree simulee est ecoulee, OU des que tous les
+  ;; menages prevus ont ete servis au moins une fois -- le premier des deux
+  ;; criteres qui survient (cf MC : "Fin de journee").
+  ;; BUG CORRIGE (equite/couverture) : la condition comparait auparavant
+  ;; menages-servis-total (un compteur d'EVENEMENTS, incremente aussi pour un
+  ;; 2e passage du meme menage) a nb-menages-prevus (un nombre de MENAGES).
+  ;; Un jour pouvait donc se terminer avec "100% servis" affiche alors que
+  ;; certains menages n'avaient jamais ete servis, masques par d'autres
+  ;; comptes deux fois. On utilise desormais nb-menages-uniques-servis-total,
+  ;; qui ne compte chaque menage qu'une seule fois par jour simule.
+  ifelse (ticks >= duree-journee-ticks) or
+         ((nb-menages-prevus > 0) and (nb-menages-uniques-servis-total >= nb-menages-prevus)) [
+    report true
+  ] [
+    report false
+  ]"""
+        ),
+        ObserverProcedure(
+            name="finaliser-journee", params=[],
+            code_action="""
+  ;; declenchee une seule fois (garde simulation-terminee) par go(), voir
+  ;; generate_netlogo_code.py : evite de recalculer/reimprimer le bilan a
+  ;; chaque tick une fois la journee terminee
+  set simulation-terminee true
+  afficher-bilan-journee"""
+        ),
+        ObserverProcedure(
+            name="afficher-bilan-journee", params=[],
+            code_action="""
+  print "=========================================="
+  print "BILAN DE FIN DE JOURNEE"
+  print "=========================================="
+  print (word "Ticks ecoules : " ticks "/" duree-journee-ticks)
+  ifelse nb-menages-prevus > 0 [
+    ;; nb-menages-uniques-servis-total (menages DISTINCTS), plus fiable que
+    ;; menages-servis-total (evenements) pour juger la couverture reelle --
+    ;; les deux sont affiches pour que l'ecart entre les deux soit visible.
+    print (word "Menages servis (distincts) : " nb-menages-uniques-servis-total "/" nb-menages-prevus
+      " (" (precision ((nb-menages-uniques-servis-total / nb-menages-prevus) * 100) 1) "%)")
+    print (word "  dont evenements de service (visites + 2e passages) : " menages-servis-total)
+  ] [
+    print "Menages servis : n/d (aucun menage prevu)"
+  ]
+  print (word "Temps d'attente moyen (ticks) : " (precision temps-attente-moyen 1))
+  print (word "Taux de satisfaction (%) : " (precision taux-satisfaction 1))
+  print (word "Volume total distribue (L) : " (precision volume-total-distribue 1))
+  print (word "Distributions sous rationnement : " nombre-rationnements-total)
+  print (word "Pannes robinet : " nombre-pannes-total)
+  print (word "Changements de borne (redirections) : " nombre-changements-borne-total)
+  print (word "Abandons : " nombre-abandons-total)
+  print (word "Remplissages JIRAMA : " nombre-remplissages-total)
+  print (word "Ecart d'utilisation entre bornes (max - min, indicateur d'equite, %) : "
+    (precision equite-ecart-utilisation 1))
+  print "Detail par point d'eau :"
+  ask reservoirs [
+    print (word "  Point " id-point " : " (precision niveau-actuel 1) " / " capacite-max
+      " L restants -- " nombre-services " distribution(s) ; " volume-distribue
+      " L servis ; taux d'utilisation " (precision (taux-utilisation-borne id-point) 1) "%"
+      (ifelse-value rationnement [" [rationnement actif]"] [""]))
+  ]"""
         ),
     ]
 
@@ -439,29 +719,63 @@ def transform_fokontany_to_netlogo(fokontany_instance):
 # MC), puis transformation. metamodele_eau.py n'expose qu'un Fokontany a 1
 # point dans son propre __main__ ; on en construit un complet ici sans
 # modifier ce fichier.
+#
+# Scenarios experimentaux (pour comparer les resultats entre plusieurs
+# executions NetLogo du meme modele) :
+#   "normal"            : distribution courante, comportement d'origine
+#   "forte_affluence"   : nb_menages est porte a 300 par defaut (au lieu de
+#                         100) -- plus d'arrivees par heure de pointe, files
+#                         d'attente plus longues et plus visibles
+#   "penurie_reservoir"  : le point C demarre tres en-dessous de son seuil
+#                         critique (au lieu d'un simple "un peu bas") --
+#                         rationnement, redirections et abandons doivent
+#                         apparaitre des les premieres minutes simulees
+#   "panne_robinet"     : le robinet du point B demarre deja en panne --
+#                         teste la suspension temporaire de distribution
+#                         (et le rationnement en cascade sur A et C) des le
+#                         debut de la journee
 # ---------------------------------------------------------------------------
-def construire_fokontany_exemple(nb_menages=100):
-    """nb_menages est desormais un PARAMETRE (au lieu d'une constante figee a
-    100) : plus de menages -> plus d'arrivees par heure de pointe (cf
+SCENARIOS_DISPONIBLES = ["normal", "forte_affluence", "penurie_reservoir", "panne_robinet"]
+
+
+def construire_fokontany_exemple(nb_menages=100, scenario="normal", duree_journee_ticks=1440):
+    """nb_menages est un PARAMETRE (au lieu d'une constante figee a 100) :
+    plus de menages -> plus d'arrivees par heure de pointe (cf
     _horaire_arrivee) -> files d'attente plus longues et plus visibles a
-    gerer-file-fifo, sans toucher au code. Appeler par ex.
-    construire_fokontany_exemple(nb_menages=300) pour simuler une forte
-    affluence."""
+    gerer-file-fifo, sans toucher au code. scenario choisit lequel des 4
+    scenarios experimentaux de SCENARIOS_DISPONIBLES construire (voir
+    commentaire ci-dessus pour le detail de chacun)."""
+    if scenario not in SCENARIOS_DISPONIBLES:
+        raise ValueError(f"scenario inconnu : {scenario!r} (valides : {SCENARIOS_DISPONIBLES})")
+
+    if scenario == "forte_affluence" and nb_menages == 100:
+        # nb_menages n'a pas ete explicitement augmente par l'appelant :
+        # applique le multiplicateur par defaut du scenario
+        nb_menages = 300
+
+    niveaux = [1500.0, 1500.0, 750.0]       # borne C en penurie moderee, cf scenario 3.2 du MC
+    seuils = [200.0, 200.0, 200.0]
+    if scenario == "penurie_reservoir":
+        niveaux = [1500.0, 1500.0, 50.0]    # bien en-dessous du seuil critique des le depart
+
+    etats_robinets = ["ouvert", "ouvert", "ouvert"]
+    if scenario == "panne_robinet":
+        etats_robinets = ["ouvert", "panne", "ouvert"]
+
     fk = Fokontany(id=1, nomFokontany="Ambalavao", regleDistribution="FIFO")
-    niveaux = [1500.0, 1500.0, 750.0]  # borne C en penurie, cf scenario 3.2 du MC
+    fk.etats_robinets = etats_robinets  # lu par transform_fokontany_to_netlogo (voir plus haut)
+    fk.dureeJourneeTicks = duree_journee_ticks  # idem, cf Global("duree-journee-ticks", ...)
+
     for i in range(3):
-        r = Reservoir(niveauActuel=niveaux[i], capaciteMax=1500.0, seuilCritique=200.0)
+        r = Reservoir(niveauActuel=niveaux[i], capaciteMax=1500.0, seuilCritique=seuils[i])
         fk.reservoirs.append(r)
-        rb = RobinetBorneFontaine(id=i + 1, etat="ouvert", debit=1.0)
+        rb = RobinetBorneFontaine(id=i + 1, etat=etats_robinets[i], debit=1.0)
         rb.reservoirAlimente = r
         g = GestionnaireBorneFontaine(id=i + 1, nom=f"Gestionnaire {_lettre_point_eau(i)}")
         g.reservoirSurveille = r
         fk.gestionnaires.append(g)
 
-    # BUG CORRIGE : aucun menage n'etait cree, la simulation resultante etait
-    # donc vide de tout agent principal.
-    NB_MENAGES = nb_menages
-    for i in range(NB_MENAGES):
+    for i in range(nb_menages):
         m = Menage(id=i + 1, nom=f"Foyer {i + 1}",
                     niveauPatience=0.3 + (i % 8) * 0.1)  # varie entre 0.3 et 1.0
         m.pointEauAttache = fk.reservoirs[i % 3]  # repartition round-robin sur les 3 points
@@ -471,7 +785,7 @@ def construire_fokontany_exemple(nb_menages=100):
 
 
 if __name__ == "__main__":
-    fokontany = construire_fokontany_exemple()
+    fokontany = construire_fokontany_exemple(scenario="normal")
     try:
         species_sma, globals_sma, observers_sma = transform_fokontany_to_netlogo(fokontany)
         print("Transformation M2M reussie.")

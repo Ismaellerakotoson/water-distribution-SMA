@@ -16,13 +16,18 @@ globals [
   somme-temps-attente
   nb-satisfaits-total
   nombre-changements-borne-total
+  nombre-abandons-total
+  nombre-rationnements-total
+  duree-journee-ticks
+  nb-menages-prevus
+  simulation-terminee
 ]
 
 breed [reservoirs reservoir]
 breed [robinets robinet]
 breed [gestionnaires gestionnaire]
 breed [menages menage]
-reservoirs-own [ niveau-actuel capacite-max seuil-critique id-point ]
+reservoirs-own [ niveau-actuel capacite-max seuil-critique id-point rationnement ]
 robinets-own [ etat debit reservoir-associe id-point ]
 gestionnaires-own [ reservoir-surveille id-point ]
 menages-own [ niveau-patience capacite-bidon point-eau-attache ticket-arrivee statut arrivee-programmee besoin-total besoin-restant compte-a-rebours nombre-visites ]
@@ -40,6 +45,11 @@ to setup
   set somme-temps-attente 0
   set nb-satisfaits-total 0
   set nombre-changements-borne-total 0
+  set nombre-abandons-total 0
+  set nombre-rationnements-total 0
+  set duree-journee-ticks 1440
+  set nb-menages-prevus 0
+  set simulation-terminee false
 
   ;; -- reservoirs (3 instance(s) du modele) --
   create-reservoirs 1 [
@@ -47,6 +57,7 @@ to setup
     set capacite-max 1500.0
     set seuil-critique 200.0
     set id-point "A"
+    set rationnement false
     set shape "cylinder"
     set size 3
     set color scale-color blue niveau-actuel 0 capacite-max
@@ -58,6 +69,7 @@ to setup
     set capacite-max 1500.0
     set seuil-critique 200.0
     set id-point "B"
+    set rationnement false
     set shape "cylinder"
     set size 3
     set color scale-color blue niveau-actuel 0 capacite-max
@@ -69,6 +81,7 @@ to setup
     set capacite-max 1500.0
     set seuil-critique 200.0
     set id-point "C"
+    set rationnement false
     set shape "cylinder"
     set size 3
     set color scale-color blue niveau-actuel 0 capacite-max
@@ -1915,17 +1928,30 @@ to setup
     let reservoir-natal one-of reservoirs with [id-point = mon-point-natal]
     if reservoir-natal != nobody [ move-to reservoir-natal ]
   ]
+  set nb-menages-prevus count menages
 
   reset-ticks
 end
 
 ;; --- BOUCLE DE SIMULATION ---
 to go
+
+  ;; -- MC : "Fin de journee" -- des que la journee simulee est
+  ;; terminee (duree ecoulee ou tous les menages prevus traites), on
+  ;; calcule le bilan UNE SEULE FOIS (garde simulation-terminee) puis
+  ;; on arrete la simulation.
+  if journee-terminee? [
+    if not simulation-terminee [
+      finaliser-journee
+    ]
+    stop
+  ]
+
+  ask gestionnaires [ surveiller-stock ]
   ask menages [ demander-eau ]
   foreach [id-point] of reservoirs [ pt -> gerer-file-fifo pt ]
   gerer-pannes-robinet
   jirama-remplir-reservoirs
-  afficher-statistiques
   ask reservoirs [
     set color scale-color blue niveau-actuel 0 capacite-max
     set size (1 + 2 * (niveau-actuel / capacite-max))
@@ -1943,6 +1969,16 @@ to-report do-prelever [quantite]
   let effective min (list quantite niveau-actuel)
   set niveau-actuel niveau-actuel - effective
   report effective
+end
+
+to surveiller-stock
+  ;; MC : "Gestionnaire observe le stock -> Stock faible ? -> rationnement
+  ;; automatique". Chaque gestionnaire ne surveille que son propre point
+  ;; d'eau (meme id-point que son reservoir associe).
+  let mon-reservoir one-of reservoirs with [id-point = [id-point] of myself]
+  if mon-reservoir != nobody [
+    ask mon-reservoir [ set rationnement (niveau-actuel <= seuil-critique) ]
+  ]
 end
 
 to-report meilleur-point-avec-eau
@@ -2035,19 +2071,31 @@ to demander-eau
       ;; par impatience si l'attente devient trop longue
       set niveau-patience niveau-patience - 0.001
       if niveau-patience <= 0 [
-        let meilleur meilleur-point-avec-eau
-        ifelse meilleur = "aucun" [
+        ;; MC : "Menage trop impatient ? -> change de borne" -- mais un
+        ;; menage a bout de patience ne se redirige pas systematiquement :
+        ;; une partie (30%) abandonne purement et simplement pour la
+        ;; journee, plutot que d'essayer une autre borne.
+        ifelse random-float 1.0 < 0.3 [
           set statut "pas arrive"
           set hidden? true
-          set menages-sans-solution-total menages-sans-solution-total + 1
+          set color yellow
+          set nombre-abandons-total nombre-abandons-total + 1
           set arrivee-programmee ticks + 300 + random 300
         ] [
-          set point-eau-attache meilleur
-          set statut "en approche"
-          set color orange  ;; retour visuel : ce menage a du se rediriger
-          set niveau-patience 0.5
-          set menages-non-servis-total menages-non-servis-total + 1
-          set nombre-changements-borne-total nombre-changements-borne-total + 1
+          let meilleur meilleur-point-avec-eau
+          ifelse meilleur = "aucun" [
+            set statut "pas arrive"
+            set hidden? true
+            set menages-sans-solution-total menages-sans-solution-total + 1
+            set arrivee-programmee ticks + 300 + random 300
+          ] [
+            set point-eau-attache meilleur
+            set statut "en approche"
+            set color orange  ;; retour visuel : ce menage a du se rediriger
+            set niveau-patience 0.5
+            set menages-non-servis-total menages-non-servis-total + 1
+            set nombre-changements-borne-total nombre-changements-borne-total + 1
+          ]
         ]
       ]
     ]
@@ -2090,9 +2138,18 @@ to gerer-file-fifo [point]
     if any? file [
       let premier min-one-of file [ticket-arrivee]
       let besoin-premier [besoin-restant] of premier
-      ;; borne par 3 facteurs : la capacite physique du bidon, la regle des
-      ;; 40L/visite, et ce qu'il lui reste reellement a obtenir
-      let quantite-demandee min (list ([capacite-bidon] of premier) plafond-40L besoin-premier)
+      ;; MC : "Stock faible ? -> rationnement automatique" -- si le
+      ;; gestionnaire a detecte un niveau sous le seuil critique
+      ;; (surveiller-stock), le plafond par passage est reduit de moitie
+      ;; pour faire durer le reservoir plus longtemps.
+      let plafond-effectif ifelse-value ([rationnement] of r) [ plafond-40L / 2 ] [ plafond-40L ]
+      if [rationnement] of r [
+        set nombre-rationnements-total nombre-rationnements-total + 1
+      ]
+      ;; borne par 3 facteurs : la capacite physique du bidon, le plafond
+      ;; (normal ou reduit par rationnement), et ce qu'il lui reste
+      ;; reellement a obtenir
+      let quantite-demandee min (list ([capacite-bidon] of premier) plafond-effectif besoin-premier)
       let servi 0
       ask r [ set servi do-prelever quantite-demandee ]
       set menages-servis-total menages-servis-total + 1
@@ -2189,4 +2246,46 @@ to afficher-statistiques
   print (word "Changements de borne (total) : " nombre-changements-borne-total)
   print (word "Temps d'attente moyen (ticks) : " temps-attente-moyen)
   print (word "Taux de satisfaction (%) : " taux-satisfaction)
+end
+
+to-report journee-terminee?
+  ;; fin de journee des que la duree simulee est ecoulee, OU des que tous les
+  ;; menages prevus ont ete servis au moins une fois -- le premier des deux
+  ;; criteres qui survient (cf MC : "Fin de journee")
+  ifelse (ticks >= duree-journee-ticks) or
+         ((nb-menages-prevus > 0) and (menages-servis-total >= nb-menages-prevus)) [
+    report true
+  ] [
+    report false
+  ]
+end
+
+to finaliser-journee
+  ;; declenchee une seule fois (garde simulation-terminee) par go(), voir
+  ;; generate_netlogo_code.py : evite de recalculer/reimprimer le bilan a
+  ;; chaque tick une fois la journee terminee
+  set simulation-terminee true
+  afficher-bilan-journee
+end
+
+to afficher-bilan-journee
+  print "=========================================="
+  print "BILAN DE FIN DE JOURNEE"
+  print "=========================================="
+  print (word "Ticks ecoules : " ticks "/" duree-journee-ticks)
+  ifelse nb-menages-prevus > 0 [
+    print (word "Menages servis : " menages-servis-total "/" nb-menages-prevus
+      " (" (precision ((menages-servis-total / nb-menages-prevus) * 100) 1) "%)")
+  ] [
+    print "Menages servis : n/d (aucun menage prevu)"
+  ]
+  print (word "Temps d'attente moyen (ticks) : " (precision temps-attente-moyen 1))
+  print (word "Nombre de redirections (changements de borne) : " nombre-changements-borne-total)
+  print (word "Nombre d'abandons : " nombre-abandons-total)
+  print (word "Distributions sous rationnement : " nombre-rationnements-total)
+  print "Volume d'eau restant par reservoir :"
+  ask reservoirs [
+    print (word "  Point " id-point " : " (precision niveau-actuel 1) " / " capacite-max " L"
+      (ifelse-value rationnement [" [rationnement actif]"] [""]))
+  ]
 end
